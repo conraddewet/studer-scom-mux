@@ -19,7 +19,7 @@ We **do not drop frames.** Every checksum-valid SCOM frame is forwarded. GUID, f
 
 Residual parse “drop 1 byte” is **not** dropping a frame. That is sliding one garbage byte to find the next SOF on a dirty stream. Bytes that are not a valid frame are not a message. Once it is a valid frame, it goes through. Each Connection logs `drop header:` with the reason (`not SOF`, `header checksum`, `data checksum`, idle incomplete) and the connection name.
 
-This folder’s job is the **frame**, not the object numbers. Image layout and config are in the same file below (Architecture and config). The image overview is [scomproxy/README.md](../../README.md).
+This folder’s job is the **frame**, not the object numbers. Image layout and config are in the same file below (Architecture and config). The image overview is [README.md](../../README.md).
 
 ---
 
@@ -79,7 +79,7 @@ Each TCP (or serial) session:
    7. Data checksum OK: **consume the whole frame** (`14+N+2`). That is one SCOM message. Loop on whatever is left in the buffer (another frame may already be there).
    8. Data checksum fail: treat as a false SOF. Drop **one** byte, keep the rest, go to 2.1.
 
-Receive is a **separate wait** (socket readable, cooperative task — not a polling thread). Each session stores `last_rx` when a byte is appended. Parse never blocks on a timer. If a candidate is incomplete and `now - last_rx` exceeds the idle interval (example: 210 s), treat that as invalid: drop one byte, keep the rest, parse again. The spec’s 2 s figure is the Xcom-232i **reply** window on the UART, not a CPU sleep in the parser. FIFO wait uses semaphores; see [scomproxy/README.md](../../README.md).
+Receive is a **separate wait** (socket readable, cooperative task — not a polling thread). Each session stores `last_rx` when a byte is appended. Parse never blocks on a timer. If a candidate is incomplete and `now - last_rx` exceeds the idle interval (example: 210 s), treat that as invalid: drop one byte, keep the rest, parse again. The spec’s 2 s figure is the Xcom-232i **reply** window on the UART, not a CPU sleep in the parser. FIFO wait uses semaphores; see [README.md](../../README.md).
 
 ```mermaid
 flowchart TD
@@ -173,7 +173,7 @@ After each append:
 
 Emit is the **only** path that advances by `14+N+2`. Every failure path advances by **1**.
 
-The parser returns frames to the Connection. The Connection enqueues them on `received` and `V`s `mux_sem`. It does not send them. Mux and write tasks (semaphores, not polling threads) are [scomproxy/README.md](../../README.md).
+The parser returns frames to the Connection. The Connection enqueues them on `received` and `V`s `mux_sem`. It does not send them. Mux and write tasks (semaphores, not polling threads) are [README.md](../../README.md).
 
 ---
 
@@ -187,7 +187,7 @@ The parser returns frames to the Connection. The Connection enqueues them on `re
 6. **Mux relay. We do not drop frames.** SOF + header checksum + data checksum → emit and forward. No service-id, object-type, GUID, or **frame_flags** filter. We do not interpret flags. We do not decode meaning. `frame_flags` is copied as a byte. Non-zero on a reply is still a valid frame. Sliding one byte to resync is not dropping a frame.
 7. **hass-studer-xcom is optional reference only.** Packet assembly and emit follow *this* residual parse. Do not copy their `_parse_package` (skip to `0xAA`, then assert). Open that repo only if we need to understand a field or fetch behaviour.
 8. **On failure, drop the first byte of the buffer, then scan again.** Do not search the rest of the buffer for the next `0xAA` and jump there. Slower, stable.
-9. **This parser is not RS-232.** It is bytes on a TCP (or other) stream: SOF and checksums. The serial fact that matters is: **one reader and one writer on that connection** — one receive task and one write task for the instance’s socket, so writes cannot interleave on the same link. The writer **`P`s a semaphore** then drains one FIFO frame and `send`s it to completion (loop on short writes) before the next `P`. It does not poll an empty queue. Parity/8E1 is the adapter’s problem, not the receiver class. Mux rules: [scomproxy/README.md](../../README.md).
+9. **This parser is not RS-232.** It is bytes on a TCP (or other) stream: SOF and checksums. The serial fact that matters is: **one reader and one writer on that connection** — one receive task and one write task for the instance’s socket, so writes cannot interleave on the same link. The writer **`P`s a semaphore** then drains one FIFO frame and `send`s it to completion (loop on short writes) before the next `P`. It does not poll an empty queue. Parity/8E1 is the adapter’s problem, not the receiver class. Mux rules: [README.md](../../README.md).
 10. **Optional src patch on a client connection (not in the receiver class).** Empty = send the frame as-is. A number (example `10` on HA) = toward Studer, set `src` to that number and recompute the **header** checksum; on the matching reply, if `dst` equals that number, set `dst` to `1` and recompute the header checksum. Payload and data checksum stay the same (addresses are not in the data checksum). Cloud keeps an empty patch and stays `src=1`. Patching `src`/`dst` is rewrite for routing, not a drop.
 11. **This process is a mux relay server.** One UART, many DTEs. Serialise complete frames on the Moxa. Relay every valid frame. Do not filter. Do not interpret.
 
@@ -200,7 +200,7 @@ hass-studer-xcom polls by sending SCOM requests and waiting for matching respons
 - Keep the set of infos/params small so a cycle stays short (they watch “Finished fetching … in N seconds” and want it well under 20 s).
 - First fetch after connect is slower than the ones after.
 - Writes go to RAM; a readback from flash can still show the old value. That is application behaviour, not framing.
-- The device may take up to 2 s per response. Incoming occupancy (one UART exchange at a time) lives in [scomproxy/README.md](../../README.md): after a full frame is written to the Moxa, do not write the next queued frame until this parser has emitted one complete frame on that same Connection, or occupancy timeout elapses (`SCOMPROXY_OCCUPANCY_S`, 5 s). Residual parse is how you know the exchange is done: a **full, checksum-valid** frame, not “some bytes arrived”. Do not match `object_type` to decide occupancy.
+- The device may take up to 2 s per response. Incoming occupancy (one UART exchange at a time) lives in [README.md](../../README.md): after a full frame is written to the Moxa, do not write the next queued frame until this parser has emitted one complete frame on that same Connection, or occupancy timeout elapses (`SCOMPROXY_OCCUPANCY_S`, 5 s). Residual parse is how you know the exchange is done: a **full, checksum-valid** frame, not “some bytes arrived”. Do not match `object_type` to decide occupancy.
 
 If this loop is wrong, every later routing idea is wrong. Get residual parse right before anything else. The mux, FIFOs, single writer, and reconnect are the other README.
 

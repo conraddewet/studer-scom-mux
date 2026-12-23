@@ -1,4 +1,4 @@
-# Isolated mux. Pure scomproxy. Does not use official house 4002. Does not start HA.
+# Isolated mux. Pure scomproxy. Does not use live production 4002. Does not start HA.
 # Publish 4010 only. Mux dials the PC on 4011 (src 1) and 4012 (src 10).
 # No harness, Moxa mock, or DTE clients in this image.
 #
