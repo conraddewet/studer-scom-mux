@@ -1,0 +1,29 @@
+# Isolated mux. Pure scomproxy. Does not use official house 4002. Does not start HA.
+# Publish 4010 only. Mux dials the PC on 4011 (src 1) and 4012 (src 10).
+# No harness, Moxa mock, or DTE clients in this image.
+#
+# docker compose -p scomproxy-test -f docker-compose.test.yml up -d --build
+# Then on the PC: python -m tests.load_mux
+
+services:
+  scomproxy-test:
+    build: .
+    container_name: scomproxy-test
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "4010:4010"
+    environment:
+      TZ: Africa/Johannesburg
+      SCOMPROXY_INCOMING_PORT: "4010"
+      SCOMPROXY_DTE1_HOST: host.docker.internal
+      SCOMPROXY_DTE1_PORT: "4011"
+      SCOMPROXY_DTE1_SOURCE: "1"
+      SCOMPROXY_DTE1_PRIORITY: "0"
+      SCOMPROXY_DTE2_HOST: host.docker.internal
+      SCOMPROXY_DTE2_PORT: "4012"
+      SCOMPROXY_DTE2_SOURCE: "10"
+      SCOMPROXY_DTE2_SRC_OVERRIDE: "10"
+      SCOMPROXY_DTE2_PRIORITY: "1"
+      SCOMPROXY_QUEUE_SIZE: "4096"
+      SCOMPROXY_OCCUPANCY_S: "5"
